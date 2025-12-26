@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <title>Haber Ekle</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <div class="container mt-5">
+        <div class="card shadow">
+            <div class="card-header bg-success text-white">
+                <h3>Yeni Haber Ekle</h3>
+            </div>
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label>Haber Başlığı</label>
+                        <input type="text" name="baslik" class="form-control" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label>Kategori Seçin</label>
+                        <select name="kategori_id" class="form-select" required>
+                            <option value="" disabled selected>Bir kategori seçiniz...</option>
+                            {% for kategori in kategoriler %}
+                                <option value="{{ kategori.KategoriID }}">{{ kategori.KategoriAdi }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label>Haber İçeriği</label>
+                        <textarea name="icerik" class="form-control" rows="5" required></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label>Haber Görseli</label>
+                        <input type="file" name="resim" class="form-control">
+                        <small class="text-muted">Resim seçmezseniz varsayılan resim kullanılır.</small>
+                    </div>
+
+                    <button type="submit" class="btn btn-success w-100">Haberi Yayınla</button>
+                </form>
+            </div>
+        </div>
+        <div class="text-center mt-3">
+            <a href="/yonetim">İptal Et</a>
+        </div>
+    </div>
+</body>
+</html>

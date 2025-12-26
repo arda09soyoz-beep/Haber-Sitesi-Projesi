@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <title>{{ haber.Baslik }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body { min-height: 100vh; display: flex; flex-direction: column; }
+        footer { margin-top: auto; }
+        .haber-resim-buyuk { width: 100%; max-height: 400px; object-fit: cover; border-radius: 10px; }
+        .begen-btn:hover { color: #0d6efd !important; cursor: pointer; transform: scale(1.1); transition: 0.2s; }
+        .sil-btn:hover { color: #dc3545 !important; }
+    </style>
+</head>
+<body class="bg-light">
+
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">Haber Ajansı</a>
+            <div class="ms-auto">
+                <a href="/" class="btn btn-outline-light btn-sm"><i class="fas fa-arrow-left"></i> Anasayfaya Dön</a>
+            </div>
+        </div>
+    </nav>
+    
+    <div class="container mt-3">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <div class="container mt-4 mb-5">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+                <span class="badge bg-primary mb-2">{{ haber.KategoriAdi }}</span>
+                <h1 class="fw-bold mb-3">{{ haber.Baslik }}</h1>
+                
+                <div class="text-muted mb-4 pb-3 border-bottom">
+                    <i class="fas fa-user me-2"></i> {{ haber.Yazar }} 
+                    <span class="mx-3">|</span> 
+                    <i class="far fa-clock me-2"></i> {{ haber.YayinTarihi }}
+                    <span class="mx-3">|</span>
+                    <i class="fas fa-eye me-2"></i> {{ haber.OkunmaSayisi }} Okunma
+                </div>
+
+                <img src="{{ url_for('static', filename='uploads/' + (haber.Resim if haber.Resim else 'varsayilan.jpg')) }}" class="haber-resim-buyuk mb-4 shadow-sm">
+
+                <div class="card-text lh-lg fs-5">
+                    {{ haber.Icerik }}
+                </div>
+            </div>
+        </div>
+
+        <div class="card mt-4 shadow-sm border-0">
+            <div class="card-header bg-white fw-bold py-3">
+                <i class="fas fa-comments text-primary me-2"></i> Yorumlar
+            </div>
+            <div class="card-body">
+                {% if session['logged_in'] %}
+                <form method="POST" class="mb-4">
+                    <div class="input-group">
+                        <textarea name="yorum" class="form-control" placeholder="Yorumunuzu buraya yazın..." required></textarea>
+                        <button class="btn btn-primary" type="submit">Gönder</button>
+                    </div>
+                </form>
+                {% else %}
+                <div class="alert alert-warning">
+                    Yorum yapmak için <a href="/giris" class="alert-link">giriş yapmalısınız</a>.
+                </div>
+                {% endif %}
+
+                {% for yorum in yorumlar %}
+                <div class="d-flex border-bottom pb-3 mb-3">
+                    <div class="flex-shrink-0">
+                        <div class="bg-light rounded-circle d-flex align-items-center justify-content-center" style="width: 50px; height: 50px;">
+                            <i class="fas fa-user text-secondary"></i>
+                        </div>
+                    </div>
+                    <div class="flex-grow-1 ms-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="fw-bold mb-1">{{ yorum.AdSoyad }}</h6>
+                                <small class="text-muted">{{ yorum.Tarih }}</small>
+                            </div>
+                            
+                            {% if session.get('id') == yorum.UyeID %}
+                            <a href="/yorum-sil/{{ yorum.YorumID }}" onclick="return confirm('Bu yorumu silmek istediğine emin misin?')" class="text-secondary sil-btn" title="Yorumu Sil">
+                                <i class="fas fa-trash-alt"></i>
+                            </a>
+                            {% endif %}
+                        </div>
+
+                        <p class="mb-1 mt-1">{{ yorum.YorumMetni }}</p>
+                        
+                        <div class="mt-2">
+                            <a href="/yorum-begen/{{ yorum.YorumID }}/{{ haber.HaberID }}" class="text-secondary text-decoration-none begen-btn">
+                                <i class="far fa-thumbs-up me-1"></i> <span class="fw-bold">{{ yorum.BegeniSayisi }}</span> Beğeni
+                            </a>
+                        </div>
+
+                    </div>
+                </div>
+                {% else %}
+                    <p class="text-muted text-center">Henüz yorum yapılmamış. İlk yorumu sen yap!</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <footer class="bg-dark text-white text-center py-4">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-12">
+                    <h5>📰 Haber Ajansı</h5>
+                    <p class="small">Türkiye'nin en hızlı ve güvenilir haber kaynağı.</p>
+                    <hr class="bg-light" style="width: 50%; margin: 10px auto;">
+                    <p class="mb-0">&copy; 2025 Tüm Hakları Saklıdır</p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+</body>
+</html>

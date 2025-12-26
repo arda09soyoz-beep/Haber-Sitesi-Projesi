@@ -1,0 +1,138 @@
+-- HABER SİTESİ PROJESİ - SQL KODLARI
+-- Bu dosyada projede kullandığım sorgular, prosedürler ve view yapıları bulunmaktadır.
+
+-- A. KULLANDIĞIM 10 KARMAŞIK SORGU
+
+-- 1. Haberleri, yazarları ve kategorileri tek tabloda görmek için birleştirdim (JOIN)
+SELECT h.Baslik, u.AdSoyad, k.KategoriAdi, h.YayinTarihi
+FROM Haberler h
+JOIN Uyeler u ON h.YazarID = u.UyeID
+JOIN Kategoriler k ON h.KategoriID = k.KategoriID;
+
+-- 2. Hangi habere kaç yorum gelmiş? (En çoktan aza sıralama)
+SELECT h.Baslik, COUNT(y.YorumID) as YorumSayisi
+FROM Haberler h
+LEFT JOIN Yorumlar y ON h.HaberID = y.HaberID
+GROUP BY h.Baslik
+ORDER BY YorumSayisi DESC;
+
+-- 3. Hiç yorum yapılmamış haberleri bulma (LEFT JOIN ile boş olanları seçtim)
+SELECT h.Baslik
+FROM Haberler h
+LEFT JOIN Yorumlar y ON h.HaberID = y.HaberID
+WHERE y.YorumID IS NULL;
+
+-- 4. Kategorilerde toplam kaçar tane haber var?
+SELECT k.KategoriAdi, COUNT(h.HaberID) as HaberSayisi
+FROM Kategoriler k
+LEFT JOIN Haberler h ON k.KategoriID = h.KategoriID
+GROUP BY k.KategoriAdi;
+
+-- 5. Okunma sayısı 100'ü geçen popüler haberleri filtreleme
+SELECT Baslik, OkunmaSayisi, YayinTarihi
+FROM Haberler
+WHERE OkunmaSayisi > 100;
+
+-- 6. İçinde en az 2 haber olan kategorileri listeleme (HAVING kullanımı)
+SELECT k.KategoriAdi, COUNT(h.HaberID) as ToplamHaber
+FROM Kategoriler k
+JOIN Haberler h ON k.KategoriID = h.KategoriID
+GROUP BY k.KategoriAdi
+HAVING COUNT(h.HaberID) >= 2;
+
+-- 7. Arama işlemi: Başlığında veya içeriğinde "Teknoloji" geçenleri bul
+SELECT * FROM Haberler 
+WHERE Baslik LIKE '%Teknoloji%' OR Icerik LIKE '%Teknoloji%';
+
+-- 8. Sadece son 24 saatte atılan güncel haberleri getir
+SELECT * FROM Haberler WHERE YayinTarihi >= NOW() - INTERVAL 1 DAY;
+
+-- 9. En çok beğeni yapan kullanıcıyı bulma (İç içe sorgu - Subquery)
+SELECT AdSoyad FROM Uyeler 
+WHERE UyeID = (
+    SELECT UyeID FROM YorumBegenileri 
+    GROUP BY UyeID 
+    ORDER BY COUNT(BegeniID) DESC LIMIT 1
+);
+
+-- 10. Haberleri okunma sayısına göre "Popüler" veya "Normal" diye etiketleme
+SELECT Baslik, OkunmaSayisi,
+CASE
+    WHEN OkunmaSayisi > 500 THEN 'Çok Popüler'
+    WHEN OkunmaSayisi BETWEEN 100 AND 500 THEN 'Popüler'
+    ELSE 'Normal'
+END as Popularite
+FROM Haberler;
+
+
+-- B. SAKLI YORDAMLAR (STORED PROCEDURES)
+
+-- SP 1: Log tablosuna daha kolay kayıt eklemek için yazdığım prosedür
+DELIMITER //
+CREATE PROCEDURE sp_LogEkle(IN p_Tip VARCHAR(50), IN p_User VARCHAR(100), IN p_Detay VARCHAR(255))
+BEGIN
+    INSERT INTO SistemLoglari (IslemTipi, IslemYapan, Detay) VALUES (p_Tip, p_User, p_Detay);
+END //
+DELIMITER ;
+
+-- SP 2: Bir haberin okunma sayısını sıfırlamak istersek
+DELIMITER //
+CREATE PROCEDURE sp_OkunmaSifirla(IN p_HaberID INT)
+BEGIN
+    UPDATE Haberler SET OkunmaSayisi = 0 WHERE HaberID = p_HaberID;
+END //
+DELIMITER ;
+
+-- SP 3: Kategori eklerken aynısı var mı diye kontrol eden prosedür
+DELIMITER //
+CREATE PROCEDURE sp_KategoriEkle(IN p_Ad VARCHAR(100))
+BEGIN
+    IF NOT EXISTS (SELECT * FROM Kategoriler WHERE KategoriAdi = p_Ad) THEN
+        INSERT INTO Kategoriler (KategoriAdi) VALUES (p_Ad);
+    END IF;
+END //
+DELIMITER ;
+
+
+-- C. GÖRÜNÜMLER (VIEWS)
+
+-- View 1: Haber detaylarını her seferinde uzun uzun JOIN yazmadan çekmek için
+CREATE VIEW vw_HaberDetaylari AS
+SELECT h.HaberID, h.Baslik, h.Icerik, u.AdSoyad as Yazar, k.KategoriAdi
+FROM Haberler h
+JOIN Uyeler u ON h.YazarID = u.UyeID
+JOIN Kategoriler k ON h.KategoriID = k.KategoriID;
+
+-- View 2: Anasayfadaki slider için sadece popüler haberleri tutan sanal tablo
+CREATE VIEW vw_PopulerHaberler AS
+SELECT Baslik, OkunmaSayisi, YayinTarihi 
+FROM Haberler 
+WHERE OkunmaSayisi > 50 ORDER BY OkunmaSayisi DESC;
+
+-- View 3: Admin paneli için özet istatistikler
+CREATE VIEW vw_KategoriIstatistik AS
+SELECT k.KategoriAdi, COUNT(h.HaberID) as ToplamHaber, SUM(h.OkunmaSayisi) as ToplamOkunma
+FROM Kategoriler k
+LEFT JOIN Haberler h ON k.KategoriID = h.KategoriID
+GROUP BY k.KategoriAdi;
+
+
+-- D. TRANSACTION ÖRNEKLERİ
+
+-- Senaryo 1: Haber silinirken hata olursa işlemi geri al (ROLLBACK), olmazsa kaydet (COMMIT)
+START TRANSACTION;
+DELETE FROM Yorumlar WHERE HaberID = 10; -- Yorumları temizle
+DELETE FROM Haberler WHERE HaberID = 10; -- Haberi temizle
+COMMIT;
+
+-- Senaryo 2: Okunma sayısını arttır ve loga yaz (İkisi birden olmalı)
+START TRANSACTION;
+UPDATE Haberler SET OkunmaSayisi = OkunmaSayisi + 1 WHERE HaberID = 5;
+INSERT INTO SistemLoglari (IslemTipi, Detay) VALUES ('Okunma', 'Haber 5 okundu');
+COMMIT;
+
+-- Senaryo 3: Haberleri başka kategoriye taşıyıp eski kategoriyi silme işlemi
+START TRANSACTION;
+UPDATE Haberler SET KategoriID = 2 WHERE KategoriID = 1; 
+DELETE FROM Kategoriler WHERE KategoriID = 1;
+COMMIT;
